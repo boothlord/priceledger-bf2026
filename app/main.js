@@ -21,7 +21,7 @@ import {
   renderCrossStoreTable,
 } from './ui/components.js';
 
-const STORAGE_KEY = 'priceledger_bf26_saved_v1';
+const WATCHLIST_STORE = 'priceledger-saved';
 const headerEl = document.getElementById('site-header');
 const appEl = document.getElementById('app');
 const footerEl = document.getElementById('site-footer');
@@ -30,7 +30,7 @@ let catalogCache = null;
 
 function readSavedIds() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(WATCHLIST_STORE);
     const parsed = raw ? JSON.parse(raw) : [];
     return new Set(Array.isArray(parsed) ? parsed : []);
   } catch {
@@ -40,7 +40,7 @@ function readSavedIds() {
 
 function writeSavedIds(set) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...set]));
+    localStorage.setItem(WATCHLIST_STORE, JSON.stringify([...set]));
   } catch {
     // Ignore storage quota errors in restricted modes
   }

@@ -7,7 +7,7 @@ export const CATALOG_META = {
 };
 
 export const DEALS = [
-  // === AUDIO ===
+  // Audio
   {
     id: 'airpods-pro-3-amazon',
     title: 'Apple AirPods Pro 3 (Heart Rate + ANC)',
@@ -269,7 +269,7 @@ export const DEALS = [
     compareGroup: null,
   },
 
-  // === LAPTOPS & TABLETS ===
+  // Laptops and tablets
   {
     id: 'macbook-air-m5-amazon',
     title: 'Apple MacBook Air 13.6" M5 (16GB / 512GB)',
@@ -299,7 +299,7 @@ export const DEALS = [
     checked: '2026-11-27T08:03:00Z',
     source: "Tom's Guide Black Friday Audit (Nov 27, 2026)",
     verdict: 'inflated',
-    verdictNote: 'WARNING: $649 is still $50 above its original $599 launch price before mid-2026 hike.',
+    verdictNote: 'Price hike note: $649 is still $50 above its original $599 launch price before mid-2026 hike.',
     code: null,
     condition: 'Wait for $599 restock or compare Dell XPS 13',
     compareGroup: null,
@@ -384,7 +384,7 @@ export const DEALS = [
     checked: '2026-11-27T08:03:00Z',
     source: "Amazon product page & Tom's Guide Nov 27 Live Blog",
     verdict: 'inflated',
-    verdictNote: 'WARNING: $449 "was" reflects June 2026 price hike; pre-hike street price was $349.',
+    verdictNote: 'Price hike note: $449 "was" reflects June 2026 price hike; pre-hike street price was $349.',
     code: null,
     condition: 'Post-hike low, but $30 above pre-June street price',
     compareGroup: null,
@@ -441,7 +441,7 @@ export const DEALS = [
     compareGroup: null,
   },
 
-  // === TVs & MONITORS ===
+  // TVs and monitors
   {
     id: 'lg-c6-55-oled-bestbuy',
     title: 'LG 55" Class C6 4K Evo OLED Smart TV (2026)',
@@ -564,7 +564,7 @@ export const DEALS = [
     compareGroup: null,
   },
 
-  // === GAMING ===
+  // Gaming
   {
     id: 'switch-2-mkw-amazon',
     title: 'Nintendo Switch 2 + Mario Kart World Bundle',
@@ -705,7 +705,7 @@ export const DEALS = [
     compareGroup: null,
   },
 
-  // === SMART HOME ===
+  // Smart home
   {
     id: 'blink-outdoor-4-bundle-amazon',
     title: 'Blink Outdoor 4 Camera + Battery Doorbell 2K+ Kit',
@@ -794,7 +794,7 @@ export const DEALS = [
     compareTitle: 'Skylight Calendar 15" Smart Family Display',
   },
 
-  // === KITCHEN ===
+  // Kitchen
   {
     id: 'instant-pot-6qt-target',
     title: 'Instant Pot 6-Qt 9-in-1 Pressure Cooker Bundle',
@@ -861,7 +861,7 @@ export const DEALS = [
     checked: '2026-11-27T08:04:00Z',
     source: 'NBC Selected Cross-Store Audit (Nov 27, 2026)',
     verdict: 'inflated',
-    verdictNote: 'SKIP HERE: Only 4% off MSRP ($219.95) while Target sells the 1800W unit for $99.99.',
+    verdictNote: 'Skip here: only 4% off MSRP ($219.95) while Target sells the 1800W unit for $99.99.',
     code: null,
     condition: 'Overpriced vs Target Black Friday doorbuster',
     compareGroup: 'cuisinart-oven',
@@ -919,7 +919,7 @@ export const DEALS = [
     compareGroup: null,
   },
 
-  // === HOME & VACUUMS ===
+  // Home and vacuums
   {
     id: 'roborock-saros-20-amazon',
     title: 'Roborock Saros 20 Robot Vacuum & Mop',
@@ -1001,14 +1001,14 @@ export const DEALS = [
     checked: '2026-11-27T08:04:00Z',
     source: 'NBC Selected Cross-Store Audit (Nov 27, 2026)',
     verdict: 'inflated',
-    verdictNote: 'SKIP HERE: Only 3% off ($4) while Target lists the medium tote at $88.',
+    verdictNote: 'Skip here: only 3% off ($4) while Target lists the medium tote at $88.',
     code: null,
     condition: 'Overpriced vs Target $88 sale',
     compareGroup: 'hulken-tote',
     compareTitle: 'Hulken Rolling Tote Bag',
   },
 
-  // === WEARABLES & TOYS ===
+  // Wearables and toys
   {
     id: 'apple-watch-12-amazon',
     title: 'Apple Watch Series 12 (GPS / 42mm Aluminum)',

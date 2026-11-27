@@ -1,4 +1,4 @@
-// UI rendering components for PriceLedger. Every string is HTML-escaped before insertion.
+// Pure HTML-escaped UI renderers for PriceLedger.
 
 import {
   VERDICT_META,
@@ -33,61 +33,77 @@ export function renderVerdictBadge(verdict) {
   return `<span class="verdict-badge verdict-${escapeHtml(meta.tone)}">${escapeHtml(meta.shortLabel)}</span>`;
 }
 
-export function renderHeader(state, savedCount, meta) {
+export function renderHeader(state, savedCount, meta, theme = 'light') {
   const { route, filters } = state;
   const isCompare = route === 'compare' || filters.view === 'compare';
   const isSaved = route === 'saved';
   const isBoard = route === 'board' && !isCompare;
+  const metaLine = meta
+    ? `${escapeHtml(meta.dealCount)} deals · ${escapeHtml(meta.storeCount)} stores · Audited ${escapeHtml(meta.checkedDateLabel)}`
+    : 'Black Friday 2026 deal audit';
 
   return `
   <div class="header-inner">
     <a class="brand" href="#/">
       <span class="brand-mark" aria-hidden="true">BF26</span>
       <span class="brand-copy">
-        <strong class="brand-name">PriceLedger</strong>
+        <span class="brand-name">PriceLedger</span>
         <span class="brand-tag">Verified Black Friday &amp; Cyber Monday Audit</span>
       </span>
     </a>
     <nav class="main-nav" aria-label="Primary views">
-      <a class="nav-pill ${isBoard ? 'is-active' : ''}" href="#/">All Deals</a>
-      <a class="nav-pill ${isCompare ? 'is-active' : ''}" href="#/compare">Compare Stores</a>
-      <a class="nav-pill ${isSaved ? 'is-active' : ''}" href="#/saved">Saved <span class="nav-count">${savedCount}</span></a>
+      <a class="nav-pill ${isBoard ? 'is-active' : ''}" href="#/" ${isBoard ? 'aria-current="page"' : ''}>All Deals</a>
+      <a class="nav-pill ${isCompare ? 'is-active' : ''}" href="#/compare" ${isCompare ? 'aria-current="page"' : ''}>Compare Stores</a>
+      <a class="nav-pill ${isSaved ? 'is-active' : ''}" href="#/saved" ${isSaved ? 'aria-current="page"' : ''}>Saved <span class="nav-count">${savedCount}</span></a>
     </nav>
-    <div class="header-meta">
-      <span class="live-dot" aria-hidden="true"></span>
-      <span>${escapeHtml(meta.dealCount)} checked · ${escapeHtml(meta.storeCount)} stores · ${escapeHtml(meta.checkedDateLabel)}</span>
+    <div class="header-actions">
+      <span class="header-meta">${metaLine}</span>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="${theme === 'dark' ? 'true' : 'false'}" aria-label="Switch color theme">
+        ${theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      </button>
     </div>
   </div>`;
 }
 
-export function renderSummaryRibbon(allDeals, filteredDeals, compareGroups) {
+export function renderLedgerMasthead(route, allDeals, filteredDeals, compareGroups) {
   const atlCount = allDeals.filter((d) => d.verdict === 'all-time-low').length;
   const skipCount = allDeals.filter((d) => d.verdict === 'inflated').length;
   const avgDiscount = filteredDeals.length
     ? Math.round(filteredDeals.reduce((acc, d) => acc + computeDiscountPct(d), 0) / filteredDeals.length)
     : 0;
+  const isCompare = route === 'compare';
+  const heading = isCompare ? 'Cross-store price comparison' : 'Black Friday 2026 price ledger';
+  const lead = isCompare
+    ? 'Matched models checked side by side across retailers on Nov 27, 2026.'
+    : 'Live-checked store prices and 90-day street benchmarks audited Nov 27, 2026.';
 
   return `
-  <section class="summary-ribbon" aria-label="Catalog audit overview">
-    <div class="stat-tile">
-      <span class="stat-kicker">Verified Live Deals</span>
-      <strong class="stat-val">${allDeals.length}</strong>
-      <span class="stat-sub">Checked Nov 27, 2026</span>
+  <section class="ledger-masthead" aria-label="Catalog audit overview">
+    <div class="masthead-copy">
+      <h1>${heading}</h1>
+      <p class="masthead-lead">${lead}</p>
     </div>
-    <div class="stat-tile stat-accent">
-      <span class="stat-kicker">All-Time Lows</span>
-      <strong class="stat-val">${atlCount}</strong>
-      <span class="stat-sub">Beat prior 2026 prices</span>
-    </div>
-    <div class="stat-tile">
-      <span class="stat-kicker">Multi-Store Matches</span>
-      <strong class="stat-val">${compareGroups.length}</strong>
-      <span class="stat-sub">Same SKU compared</span>
-    </div>
-    <div class="stat-tile stat-warn">
-      <span class="stat-kicker">Inflated / Skip Flags</span>
-      <strong class="stat-val">${skipCount}</strong>
-      <span class="stat-sub">Avg ${avgDiscount}% off shown</span>
+    <div class="ledger-metrics">
+      <div class="metric-item">
+        <span class="metric-label">Verified deals</span>
+        <strong class="metric-val">${allDeals.length}</strong>
+        <span class="metric-sub">Nov 27, 2026</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">All-time lows</span>
+        <strong class="metric-val">${atlCount}</strong>
+        <span class="metric-sub">Beat 2026 lows</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Matched models</span>
+        <strong class="metric-val">${compareGroups.length}</strong>
+        <span class="metric-sub">Multi-store SKUs</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-label">Inflated flags</span>
+        <strong class="metric-val">${skipCount}</strong>
+        <span class="metric-sub">Avg ${avgDiscount}% off</span>
+      </div>
     </div>
   </section>`;
 }
@@ -116,11 +132,11 @@ export function renderFilterBar(filters, facets, shownCount, totalCount) {
   ];
 
   const catChips = [
-    `<button type="button" class="chip ${filters.category === 'all' ? 'is-active' : ''}" data-cat="all">All (${totalCount})</button>`,
-    ...facets.categories.map(
-      ([cat, count]) =>
-        `<button type="button" class="chip ${filters.category === cat ? 'is-active' : ''}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)} (${count})</button>`,
-    ),
+    `<button type="button" class="chip ${filters.category === 'all' ? 'is-active' : ''}" data-cat="all" aria-pressed="${filters.category === 'all' ? 'true' : 'false'}">All (${totalCount})</button>`,
+    ...facets.categories.map(([cat, count]) => {
+      const active = filters.category === cat;
+      return `<button type="button" class="chip ${active ? 'is-active' : ''}" data-cat="${escapeHtml(cat)}" aria-pressed="${active ? 'true' : 'false'}">${escapeHtml(cat)} (${count})</button>`;
+    }),
   ].join('');
 
   const storeOpts = [
@@ -153,30 +169,32 @@ export function renderFilterBar(filters, facets, shownCount, totalCount) {
   return `
   <section class="filter-panel" aria-label="Search and filter deals">
     <div class="filter-top-row">
-      <label class="search-field">
-        <span class="sr-only">Search deals</span>
-        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
-        </svg>
-        <input id="search-input" type="search" value="${escapeHtml(filters.q)}" placeholder="Search AirPods, LG OLED, Dyson, Target, coupon...">
-      </label>
+      <div class="search-wrap">
+        <label class="select-label" for="search-input">Search</label>
+        <div class="search-field">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input id="search-input" type="search" value="${escapeHtml(filters.q)}" placeholder="Search AirPods, LG OLED, Dyson, Target...">
+        </div>
+      </div>
       <div class="select-grid">
-        <label class="select-wrap">
-          <span class="select-label">Store</span>
+        <div class="select-wrap">
+          <label class="select-label" for="filter-store">Store</label>
           <select id="filter-store">${storeOpts}</select>
-        </label>
-        <label class="select-wrap">
-          <span class="select-label">Discount</span>
+        </div>
+        <div class="select-wrap">
+          <label class="select-label" for="filter-discount">Discount</label>
           <select id="filter-discount">${discountOpts}</select>
-        </label>
-        <label class="select-wrap">
-          <span class="select-label">Signal</span>
+        </div>
+        <div class="select-wrap">
+          <label class="select-label" for="filter-verdict">Signal</label>
           <select id="filter-verdict">${verdictOpts}</select>
-        </label>
-        <label class="select-wrap">
-          <span class="select-label">Sort</span>
+        </div>
+        <div class="select-wrap">
+          <label class="select-label" for="filter-sort">Sort</label>
           <select id="filter-sort">${sortOpts}</select>
-        </label>
+        </div>
       </div>
     </div>
     <div class="category-chips" role="group" aria-label="Category filter">
@@ -185,9 +203,28 @@ export function renderFilterBar(filters, facets, shownCount, totalCount) {
     <div class="filter-status-bar">
       <span id="results-count" class="results-count">Showing <strong>${shownCount}</strong> of ${totalCount} verified deals</span>
       <div class="status-actions">
-        ${hasActive ? '<button type="button" id="reset-filters" class="btn-ghost">Reset filters</button>' : ''}
+        ${hasActive ? '<button type="button" id="reset-filters" class="btn-ghost" data-reset-filters>Reset filters</button>' : ''}
       </div>
     </div>
+  </section>`;
+}
+
+export function renderEmptyResults(queryText) {
+  const title = queryText ? `No deals match "${escapeHtml(queryText)}"` : 'No verified deals match active filters';
+  return `
+  <div class="state-box" role="status">
+    <p class="state-title">${title}</p>
+    <p class="state-copy">Try a broader product keyword or reset filters to view all checked deals.</p>
+    <button type="button" class="btn-ghost" data-reset-filters>Reset filters</button>
+  </div>`;
+}
+
+export function renderErrorState(message) {
+  return `
+  <section class="state-box" role="alert">
+    <h1>Unable to load deal catalog</h1>
+    <p class="state-copy">${escapeHtml(message || 'An unexpected error occurred while reading the local catalog.')}</p>
+    <button type="button" id="retry-catalog" class="btn-store">Retry loading deals</button>
   </section>`;
 }
 
@@ -208,8 +245,8 @@ export function renderDealCard(rawDeal, isSaved, compareCount = 0) {
     </div>
     <div class="card-cat-row">
       <span class="cat-tag">${categoryIconSvg(deal.category)} ${escapeHtml(deal.category)}</span>
-      <button type="button" class="save-btn ${isSaved ? 'is-saved' : ''}" data-save-id="${escapeHtml(deal.id)}" aria-label="${isSaved ? 'Remove from saved' : 'Save deal'}">
-        ${isSaved ? '★ Saved' : '☆ Save'}
+      <button type="button" class="save-btn ${isSaved ? 'is-saved' : ''}" data-save-id="${escapeHtml(deal.id)}" aria-pressed="${isSaved ? 'true' : 'false'}" aria-label="${isSaved ? `Remove ${escapeHtml(deal.title)} from saved` : `Save ${escapeHtml(deal.title)}`}">
+        ${isSaved ? 'Saved' : 'Save'}
       </button>
     </div>
     <h2 class="card-title">
@@ -227,7 +264,7 @@ export function renderDealCard(rawDeal, isSaved, compareCount = 0) {
       ${promoText ? `<span class="meta-promo">${escapeHtml(promoText)}</span>` : ''}
     </div>
     <div class="card-actions">
-      <a class="btn-store" href="${escapeHtml(deal.url)}" target="_blank" rel="noopener noreferrer">Open at ${escapeHtml(deal.store)} ↗</a>
+      <a class="btn-store" href="${escapeHtml(deal.url)}" target="_blank" rel="noopener noreferrer">Open at ${escapeHtml(deal.store)}</a>
       <a class="btn-audit" href="#/deal/${encodeURIComponent(deal.id)}">Price audit</a>
     </div>
   </article>`;
@@ -247,7 +284,7 @@ export function renderCrossStoreTable(groups, filters) {
   });
 
   if (filteredGroups.length === 0) {
-    return `<div class="empty-box">No cross-store product matches the current filters. <a href="#/compare">Show all multi-store comparisons</a>.</div>`;
+    return `<div class="state-box"><p class="state-title">No multi-store match fits these filters</p><p class="state-copy">Show all compared products or clear active category and store filters.</p><a class="btn-ghost" href="#/compare">Show all multi-store comparisons</a></div>`;
   }
 
   const rows = filteredGroups
@@ -266,7 +303,7 @@ export function renderCrossStoreTable(groups, filters) {
             </div>
             <div class="cmp-offer-links">
               <a href="#/deal/${encodeURIComponent(o.id)}">Audit</a>
-              <a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">Visit ${escapeHtml(o.store)} ↗</a>
+              <a href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">Visit ${escapeHtml(o.store)}</a>
             </div>
           </div>`,
         )
@@ -288,8 +325,8 @@ export function renderCrossStoreTable(groups, filters) {
   <section class="compare-board" aria-label="Cross-store price comparison">
     <div class="section-head">
       <div>
-        <h2>Cross-Store Price Comparison (${filteredGroups.length} Matched Products)</h2>
-        <p>Same model checked side-by-side across retailers on Nov 27, 2026 so you never overpay.</p>
+        <h2>Matched models (${filteredGroups.length})</h2>
+        <p>Same model checked side by side across retailers on Nov 27, 2026.</p>
       </div>
     </div>
     <div class="cmp-list">${rows}</div>
@@ -326,7 +363,7 @@ export function renderDealDetail(rawDeal, isSaved, group) {
     group && group.offers.length > 1
       ? `
       <section class="detail-panel">
-        <h2>Cross-Store Price Check (${group.offers.length} Retailers)</h2>
+        <h2>Cross-store price check (${group.offers.length} retailers)</h2>
         <div class="detail-peers">
           ${group.offers
             .map(
@@ -344,7 +381,7 @@ export function renderDealDetail(rawDeal, isSaved, group) {
               </div>
               <div class="peer-actions">
                 <a class="btn-audit" href="#/deal/${encodeURIComponent(o.id)}">Inspect</a>
-                <a class="btn-store" href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+                <a class="btn-store" href="${escapeHtml(o.url)}" target="_blank" rel="noopener noreferrer">Open</a>
               </div>
             </div>`,
             )
@@ -356,9 +393,9 @@ export function renderDealDetail(rawDeal, isSaved, group) {
   return `
   <div class="detail-wrap">
     <div class="detail-crumb">
-      <a class="btn-ghost" href="#/">← Back to all deals</a>
-      <button type="button" class="save-btn ${isSaved ? 'is-saved' : ''}" data-save-id="${escapeHtml(deal.id)}">
-        ${isSaved ? '★ Saved in Watchlist' : '☆ Save to Watchlist'}
+      <a class="btn-ghost" href="#/">Back to all deals</a>
+      <button type="button" class="save-btn ${isSaved ? 'is-saved' : ''}" data-save-id="${escapeHtml(deal.id)}" aria-pressed="${isSaved ? 'true' : 'false'}">
+        ${isSaved ? 'Saved in watchlist' : 'Save to watchlist'}
       </button>
     </div>
 
@@ -375,25 +412,25 @@ export function renderDealDetail(rawDeal, isSaved, group) {
           <span class="detail-was">Usual/MSRP <s>${formatUsd(deal.was)}</s></span>
           <span class="discount-pill">-${deal.discountPct}% · Save ${saveUsd}</span>
         </div>
-        <a class="btn-store btn-store-lg" href="${escapeHtml(deal.url)}" target="_blank" rel="noopener noreferrer">Shop at ${escapeHtml(deal.store)} ↗</a>
+        <a class="btn-store btn-store-lg" href="${escapeHtml(deal.url)}" target="_blank" rel="noopener noreferrer">Shop at ${escapeHtml(deal.store)}</a>
       </div>
       ${renderPriceGauge(deal)}
       <div class="verdict-callout tone-${escapeHtml(deal.verdictMeta.tone)}">
-        <strong>Deal Reality Audit: ${escapeHtml(deal.verdictMeta.label)}</strong>
+        <strong>Deal reality audit: ${escapeHtml(deal.verdictMeta.label)}</strong>
         <p>${escapeHtml(deal.verdictNote)}</p>
       </div>
     </section>
 
     <div class="detail-grid">
       <section class="detail-panel">
-        <h2>Verification Provenance</h2>
+        <h2>Verification provenance</h2>
         <dl class="audit-dl">
           <dt>Retailer</dt><dd>${escapeHtml(deal.store)}</dd>
-          <dt>Checked At</dt><dd>${escapeHtml(formatCheckedUtc(deal.checked))}</dd>
-          <dt>Verified Source</dt><dd>${escapeHtml(deal.source)}</dd>
-          <dt>Promo / Terms</dt><dd>${escapeHtml(deal.code ? `Code ${deal.code} · ${deal.condition}` : deal.condition)}</dd>
-          <dt>Typical 90d Street</dt><dd>${formatUsd(deal.typicalPrice)} (${deal.streetGapPct >= 0 ? `${deal.streetGapPct}% cheaper today` : `${Math.abs(deal.streetGapPct)}% above street low`})</dd>
-          <dt>Product Link</dt><dd class="url-cell"><a href="${escapeHtml(deal.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(deal.url)}</a></dd>
+          <dt>Checked at</dt><dd>${escapeHtml(formatCheckedUtc(deal.checked))}</dd>
+          <dt>Verified source</dt><dd>${escapeHtml(deal.source)}</dd>
+          <dt>Promo / terms</dt><dd>${escapeHtml(deal.code ? `Code ${deal.code} · ${deal.condition}` : deal.condition)}</dd>
+          <dt>Typical 90d street</dt><dd>${formatUsd(deal.typicalPrice)} (${deal.streetGapPct >= 0 ? `${deal.streetGapPct}% cheaper today` : `${Math.abs(deal.streetGapPct)}% above street low`})</dd>
+          <dt>Product link</dt><dd class="url-cell"><a href="${escapeHtml(deal.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(deal.url)}</a></dd>
         </dl>
       </section>
       ${peerSection}
@@ -404,20 +441,20 @@ export function renderDealDetail(rawDeal, isSaved, group) {
 export function renderSavedView(savedDeals, compareCountMap) {
   if (savedDeals.length === 0) {
     return `
-    <section class="empty-box">
-      <h2>Your Saved Watchlist is Empty</h2>
-      <p>Star any verified Black Friday deal on the board to track it locally across sessions (stored in browser storage, zero tracking).</p>
-      <a class="btn-store" href="#/">Browse Verified Deals</a>
+    <section class="state-box">
+      <h1>Saved watchlist is empty</h1>
+      <p class="state-copy">Save any deal from the ledger to track it locally across sessions. Stored in this browser only.</p>
+      <a class="btn-store" href="#/">Browse verified deals</a>
     </section>`;
   }
   return `
   <section>
     <div class="section-head">
       <div>
-        <h2>Saved Watchlist (${savedDeals.length} Deals)</h2>
-        <p>Stored locally in your browser. Click any card to inspect price history or open the store link.</p>
+        <h1>Saved watchlist (${savedDeals.length} ${savedDeals.length === 1 ? 'deal' : 'deals'})</h1>
+        <p>Stored locally in your browser. Open any listing to review price history or visit the retailer.</p>
       </div>
-      <a class="btn-ghost" href="#/">← Back to full board</a>
+      <a class="btn-ghost" href="#/">Back to full board</a>
     </div>
     <div class="deals-grid">
       ${savedDeals.map((d) => renderDealCard(d, true, compareCountMap.get(d.compareGroup) ?? 0)).join('')}
@@ -429,6 +466,6 @@ export function renderFooter(meta) {
   return `
   <div class="footer-inner">
     <span><strong>PriceLedger</strong> · Independent Black Friday &amp; Cyber Monday 2026 deal audit. Zero runtime network calls; outbound store links only.</span>
-    <span>${escapeHtml(meta.methodology)}</span>
+    <span>${escapeHtml(meta ? meta.methodology : 'Local static snapshot.')}</span>
   </div>`;
 }

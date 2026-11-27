@@ -1,5 +1,4 @@
-// serve.ts — Local static HTTP server for app/ (Node 22 standard library only).
-// Usage: node serve.ts [--port 8080]
+// Static HTTP server for app/ using Node 22 standard library (--port defaults to 8080).
 
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';

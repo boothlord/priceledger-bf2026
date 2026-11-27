@@ -1,8 +1,6 @@
-// PriceLedger entry module: loads the deal catalog dynamically via literal import('./data/deals.js')
-// so the initial bundle stays minimal while supporting offline filtering, sorting, comparison, and watchlist.
+// Loads deals dynamically via import('./data/deals.js') to keep the first load small.
 
 import {
-  DEFAULT_FILTERS,
   buildFacetCounts,
   filterDeals,
   parseRouteState,
@@ -11,22 +9,49 @@ import {
 } from './lib/filters.js';
 import { buildCrossStoreGroups } from './lib/verdict.js';
 import {
+  renderCrossStoreTable,
   renderDealCard,
   renderDealDetail,
+  renderEmptyResults,
+  renderErrorState,
   renderFilterBar,
   renderFooter,
   renderHeader,
+  renderLedgerMasthead,
   renderSavedView,
-  renderSummaryRibbon,
-  renderCrossStoreTable,
 } from './ui/components.js';
 
 const WATCHLIST_STORE = 'priceledger-saved';
+const THEME_STORE = 'priceledger-theme';
 const headerEl = document.getElementById('site-header');
 const appEl = document.getElementById('app');
 const footerEl = document.getElementById('site-footer');
 
 let catalogCache = null;
+
+function readTheme() {
+  try {
+    return localStorage.getItem(THEME_STORE) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function applyTheme(theme) {
+  const mode = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = mode;
+  try {
+    localStorage.setItem(THEME_STORE, mode);
+  } catch {
+    // Ignore storage quota errors in restricted modes
+  }
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.setAttribute('aria-pressed', mode === 'dark' ? 'true' : 'false');
+    btn.textContent = mode === 'dark' ? 'Light theme' : 'Dark theme';
+  }
+  return mode;
+}
 
 function readSavedIds() {
   try {
@@ -69,6 +94,22 @@ async function getCatalog() {
   return catalogCache;
 }
 
+function updateLiveGrid(catalog, state, savedIds, qValue) {
+  const next = { ...state.filters, q: qValue };
+  const shown = sortDeals(filterDeals(catalog.deals, next), next.sort);
+  const grid = document.getElementById('deals-grid');
+  const countEl = document.getElementById('results-count');
+  if (grid) {
+    grid.innerHTML = shown.length
+      ? shown.map((d) => renderDealCard(d, savedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0)).join('')
+      : renderEmptyResults(qValue.trim());
+  }
+  if (countEl) {
+    countEl.innerHTML = `Showing <strong>${shown.length}</strong> of ${catalog.deals.length} verified deals`;
+  }
+  history.replaceState(null, '', serializeFilterHash(state.route, next));
+}
+
 function bindBoardControls(state, catalog, savedIds) {
   const { route, filters } = state;
   const pushFilters = (next) => {
@@ -83,19 +124,14 @@ function bindBoardControls(state, catalog, savedIds) {
   const searchInput = document.getElementById('search-input');
   if (searchInput) {
     searchInput.addEventListener('input', () => {
-      const next = { ...filters, q: searchInput.value };
-      const shown = sortDeals(filterDeals(catalog.deals, next), next.sort);
-      const grid = document.getElementById('deals-grid');
-      const countEl = document.getElementById('results-count');
-      if (grid) {
-        grid.innerHTML = shown.length
-          ? shown.map((d) => renderDealCard(d, savedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0)).join('')
-          : '<div class="empty-box">No verified deals match your search. Clear filters to view all deals.</div>';
+      updateLiveGrid(catalog, state, savedIds, searchInput.value);
+    });
+    searchInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && searchInput.value) {
+        event.preventDefault();
+        searchInput.value = '';
+        updateLiveGrid(catalog, state, savedIds, '');
       }
-      if (countEl) {
-        countEl.innerHTML = `Showing <strong>${shown.length}</strong> of ${catalog.deals.length} verified deals`;
-      }
-      history.replaceState(null, '', serializeFilterHash(route, next));
     });
   }
 
@@ -117,89 +153,117 @@ function bindBoardControls(state, catalog, savedIds) {
       pushFilters({ ...filters, category: btn.getAttribute('data-cat') || 'all' });
     });
   }
-
-  const resetBtn = document.getElementById('reset-filters');
-  if (resetBtn) {
-    resetBtn.addEventListener('click', () => {
-      location.hash = route === 'compare' ? '#/compare' : '#/';
-    });
-  }
 }
 
-function bindSaveButtons(savedIds) {
+let listenersBound = false;
+let currentSavedIds = readSavedIds();
+let currentRoute = 'board';
+
+function bindGlobalListeners() {
+  headerEl.addEventListener('click', (event) => {
+    const toggleBtn = event.target.closest('#theme-toggle');
+    if (!toggleBtn) return;
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+
   appEl.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-save-id]');
-    if (!btn) return;
-    const id = btn.getAttribute('data-save-id');
-    if (!id) return;
-    if (savedIds.has(id)) {
-      savedIds.delete(id);
-    } else {
-      savedIds.add(id);
+    const saveBtn = event.target.closest('[data-save-id]');
+    if (saveBtn) {
+      const id = saveBtn.getAttribute('data-save-id');
+      if (!id) return;
+      if (currentSavedIds.has(id)) {
+        currentSavedIds.delete(id);
+      } else {
+        currentSavedIds.add(id);
+      }
+      writeSavedIds(currentSavedIds);
+      render();
+      return;
     }
-    writeSavedIds(savedIds);
-    render();
+
+    if (event.target.closest('[data-reset-filters]')) {
+      const target = currentRoute === 'compare' ? '#/compare' : '#/';
+      if (location.hash === target || (!location.hash && target === '#/')) {
+        render();
+      } else {
+        location.hash = target;
+      }
+      return;
+    }
+
+    if (event.target.closest('#retry-catalog')) {
+      catalogCache = null;
+      render();
+    }
   });
 }
 
-let saveListenerBound = false;
-let currentSavedIds = readSavedIds();
-
 async function render() {
   window.__shotReady = false;
-  const catalog = await getCatalog();
+  const theme = applyTheme(readTheme());
   currentSavedIds = readSavedIds();
   const state = parseRouteState(location.hash);
+  currentRoute = state.route;
 
-  headerEl.innerHTML = renderHeader(state, currentSavedIds.size, catalog.meta);
-  footerEl.innerHTML = renderFooter(catalog.meta);
+  try {
+    const catalog = await getCatalog();
+    headerEl.innerHTML = renderHeader(state, currentSavedIds.size, catalog.meta, theme);
+    footerEl.innerHTML = renderFooter(catalog.meta);
 
-  if (state.route === 'detail') {
-    const deal = catalog.deals.find((d) => d.id === state.dealId);
-    if (!deal) {
-      document.title = 'Deal Not Found · PriceLedger';
-      appEl.innerHTML = '<section class="empty-box"><h2>Deal Not Found</h2><p>This listing ID does not exist in the verified catalog.</p><a class="btn-store" href="#/">Return to all deals</a></section>';
+    if (state.route === 'detail') {
+      const deal = catalog.deals.find((d) => d.id === state.dealId);
+      if (!deal) {
+        document.title = 'Deal Not Found · PriceLedger';
+        appEl.innerHTML = '<section class="state-box"><h1>Deal not found</h1><p class="state-copy">This listing ID does not exist in the verified catalog.</p><a class="btn-store" href="#/">Return to all deals</a></section>';
+      } else {
+        document.title = `${deal.title} (${deal.store}) · PriceLedger`;
+        const group = deal.compareGroup ? catalog.compareByGroup.get(deal.compareGroup) : null;
+        appEl.innerHTML = renderDealDetail(deal, currentSavedIds.has(deal.id), group);
+      }
+    } else if (state.route === 'saved') {
+      document.title = 'Saved Watchlist · PriceLedger';
+      const savedList = catalog.deals.filter((d) => currentSavedIds.has(d.id));
+      appEl.innerHTML = renderSavedView(savedList, catalog.compareCountMap);
     } else {
-      document.title = `${deal.title} (${deal.store}) · PriceLedger`;
-      const group = deal.compareGroup ? catalog.compareByGroup.get(deal.compareGroup) : null;
-      appEl.innerHTML = renderDealDetail(deal, currentSavedIds.has(deal.id), group);
+      const filtered = sortDeals(filterDeals(catalog.deals, state.filters), state.filters.sort);
+      const showCompare = state.route === 'compare' || state.filters.view === 'compare';
+      const displayRoute = showCompare ? 'compare' : 'board';
+      document.title = showCompare
+        ? 'Compare Stores · PriceLedger Black Friday 2026'
+        : 'PriceLedger · Black Friday 2026 Verified Deal Finder';
+
+      const mastheadHtml = renderLedgerMasthead(displayRoute, catalog.deals, filtered, catalog.compareGroups);
+      const filterHtml = renderFilterBar(state.filters, catalog.facets, filtered.length, catalog.deals.length);
+      const compareHtml = showCompare ? renderCrossStoreTable(catalog.compareGroups, state.filters) : '';
+      const cardsHtml = filtered.length
+        ? filtered
+            .map((d) =>
+              renderDealCard(d, currentSavedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0),
+            )
+            .join('')
+        : renderEmptyResults(state.filters.q.trim());
+
+      appEl.innerHTML = `
+        ${mastheadHtml}
+        ${filterHtml}
+        ${compareHtml}
+        <section aria-label="Verified Black Friday deal cards">
+          <div id="deals-grid" class="deals-grid">${cardsHtml}</div>
+        </section>`;
+
+      bindBoardControls(state, catalog, currentSavedIds);
     }
-  } else if (state.route === 'saved') {
-    document.title = 'Saved Watchlist · PriceLedger';
-    const savedList = catalog.deals.filter((d) => currentSavedIds.has(d.id));
-    appEl.innerHTML = renderSavedView(savedList, catalog.compareCountMap);
-  } else {
-    const filtered = sortDeals(filterDeals(catalog.deals, state.filters), state.filters.sort);
-    const showCompare = state.route === 'compare' || state.filters.view === 'compare';
-    document.title = showCompare
-      ? 'Compare Stores · PriceLedger Black Friday 2026'
-      : 'PriceLedger · Black Friday 2026 Verified Deal Finder';
-
-    const ribbonHtml = renderSummaryRibbon(catalog.deals, filtered, catalog.compareGroups);
-    const filterHtml = renderFilterBar(state.filters, catalog.facets, filtered.length, catalog.deals.length);
-    const compareHtml = showCompare ? renderCrossStoreTable(catalog.compareGroups, state.filters) : '';
-    const cardsHtml = filtered.length
-      ? filtered
-          .map((d) =>
-            renderDealCard(d, currentSavedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0),
-          )
-          .join('')
-      : '<div class="empty-box">No verified deals match those filters. <a href="#/">Clear filters</a>.</div>';
-
-    appEl.innerHTML = `
-      ${ribbonHtml}
-      ${filterHtml}
-      ${compareHtml}
-      <section aria-label="Verified Black Friday deal cards">
-        <div id="deals-grid" class="deals-grid">${cardsHtml}</div>
-      </section>`;
-
-    bindBoardControls(state, catalog, currentSavedIds);
+  } catch (err) {
+    document.title = 'Load Error · PriceLedger';
+    headerEl.innerHTML = renderHeader(state, currentSavedIds.size, null, theme);
+    footerEl.innerHTML = renderFooter(null);
+    appEl.innerHTML = renderErrorState(err?.message);
   }
 
-  if (!saveListenerBound) {
-    bindSaveButtons(currentSavedIds);
-    saveListenerBound = true;
+  if (!listenersBound) {
+    bindGlobalListeners();
+    listenersBound = true;
   }
 
   window.scrollTo(0, 0);

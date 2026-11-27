@@ -1,6 +1,4 @@
-// main.ts — PriceLedger Black Friday 2026 entry (Node 22, standard library only).
-// Copies app/ and screenshots/ to MAKEFUN_OUTPUT_DIR (default /output) and builds dossier.json
-// using the unchanged vendored makefun-frontend.ts helper.
+// Copies app/ and screenshots/ into MAKEFUN_OUTPUT_DIR and writes dossier.json.
 
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

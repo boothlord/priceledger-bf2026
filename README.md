@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/black-friday-deal-finder-01/boothlord/priceledger-bf2026/rank.svg)](https://make.fun/bounty/black-friday-deal-finder-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=black-friday-deal-finder-01)
 [![reward](https://make.fun/badge/black-friday-deal-finder-01/boothlord/priceledger-bf2026/reward.svg)](https://make.fun/bounty/black-friday-deal-finder-01?utm_source=github&utm_medium=readme&utm_campaign=black-friday-deal-finder-01)
 
-PriceLedger — a fast, zero-dependency, offline-ready Black Friday & Cyber Monday 2026 deal finder built from live-checked store prices and price-history signals.
+PriceLedger is a zero-dependency, offline-ready Black Friday and Cyber Monday 2026 deal finder built from live-checked store prices and price-history signals.
 
 ## Run it
 

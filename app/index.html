@@ -9,9 +9,15 @@
 <script type="module" src="main.js"></script>
 </head>
 <body>
+<a class="skip-link" href="#app">Skip to deals</a>
 <div class="shell">
   <header id="site-header" class="site-header"></header>
-  <main id="app" class="app-main" aria-live="polite"></main>
+  <main id="app" class="app-main" aria-live="polite" tabindex="-1">
+    <section class="state-box" role="status">
+      <p class="state-title">Loading verified Black Friday 2026 deals</p>
+      <p class="state-copy">Reading the local price ledger and cross-store matches.</p>
+    </section>
+  </main>
   <footer id="site-footer" class="site-footer"></footer>
 </div>
 </body>

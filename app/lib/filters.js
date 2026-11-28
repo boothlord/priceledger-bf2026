@@ -10,6 +10,7 @@ export const DEFAULT_FILTERS = {
   verdict: 'all',
   sort: 'score',
   view: 'all',
+  layout: 'cards',
 };
 
 export function parseRouteState(hash) {
@@ -31,6 +32,7 @@ export function parseRouteState(hash) {
   }
   const route = path === '/compare' ? 'compare' : 'board';
   const viewParam = params.get('view');
+  const layoutParam = params.get('layout');
   return {
     route,
     dealId: null,
@@ -42,6 +44,7 @@ export function parseRouteState(hash) {
       verdict: params.get('verdict') ?? 'all',
       sort: params.get('sort') ?? 'score',
       view: viewParam ?? (route === 'compare' ? 'compare' : 'all'),
+      layout: layoutParam === 'table' ? 'table' : 'cards',
     },
   };
 }
@@ -55,7 +58,10 @@ export function serializeFilterHash(route, filters) {
   if (filters.minDiscount > 0) params.set('minDiscount', String(filters.minDiscount));
   if (filters.verdict !== 'all') params.set('verdict', filters.verdict);
   if (filters.sort !== 'score') params.set('sort', filters.sort);
-  if (filters.view && filters.view !== 'all') params.set('view', filters.view);
+  if (filters.view && filters.view !== 'all' && !(route === 'compare' && filters.view === 'compare')) {
+    params.set('view', filters.view);
+  }
+  if (filters.layout === 'table') params.set('layout', 'table');
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }

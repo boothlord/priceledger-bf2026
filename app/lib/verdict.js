@@ -6,14 +6,14 @@ export const VERDICT_META = {
     shortLabel: 'ALL-TIME LOW',
     rank: 4,
     tone: 'low',
-    summary: 'Verified lowest price tracked',
+    summary: 'Matches verified lowest price tracked',
   },
   strong: {
     label: 'STRONG DEAL',
     shortLabel: 'STRONG DEAL',
     rank: 3,
     tone: 'strong',
-    summary: 'Clear discount vs typical street price',
+    summary: 'Verified cut below 90d street average',
   },
   routine: {
     label: 'ROUTINE SALE',
@@ -27,7 +27,7 @@ export const VERDICT_META = {
     shortLabel: 'INFLATED',
     rank: 1,
     tone: 'inflated',
-    summary: 'Padded MSRP or weak cut vs street price',
+    summary: 'Padded MSRP or weak cut vs 90d street price',
   },
 };
 
@@ -49,23 +49,28 @@ export function computeStreetGapPct(deal) {
 export function computeDealScore(deal) {
   const meta = VERDICT_META[deal.verdict] ?? VERDICT_META.routine;
   const pct = computeDiscountPct(deal);
+  const savings = computeSavings(deal);
   const streetPct = Math.max(-10, computeStreetGapPct(deal));
-  const base = meta.rank * 100;
-  return Math.round(base + streetPct * 1.4 + pct * 0.6);
+  const multiStoreBonus = deal.compareGroup ? 16 : 0;
+  const codeBonus = deal.code ? 10 : 0;
+  const savingsBoost = Math.min(24, Math.round(Math.sqrt(savings) * 1.1));
+  return Math.round(
+    meta.rank * 100 + streetPct * 1.15 + pct * 0.45 + savingsBoost + multiStoreBonus + codeBonus,
+  );
 }
 
 export function evaluateDeal(deal) {
   const savings = computeSavings(deal);
   const discountPct = computeDiscountPct(deal);
   const streetGapPct = computeStreetGapPct(deal);
-  const meta = VERDICT_META[deal.verdict] ?? VERDICT_META.routine;
+  const verdictMeta = VERDICT_META[deal.verdict] ?? VERDICT_META.routine;
   const score = computeDealScore(deal);
   return {
     ...deal,
     savings,
     discountPct,
     streetGapPct,
-    verdictMeta: meta,
+    verdictMeta,
     score,
   };
 }

@@ -1,6 +1,6 @@
 [
   { "file": "1-board-desktop.jpg", "path": "#/", "viewport": { "width": 1280, "height": 800 } },
-  { "file": "2-filtered-compare.jpg", "path": "#/?category=Audio&minDiscount=20&view=compare", "viewport": { "width": 1280, "height": 800 } },
+  { "file": "2-filtered-compare.jpg", "path": "#/compare?minDiscount=20", "viewport": { "width": 1280, "height": 800 } },
   { "file": "3-deal-detail.jpg", "path": "#/deal/airpods-pro-3-amazon", "viewport": { "width": 1280, "height": 800 } },
   { "file": "4-phone-view.jpg", "path": "#/?verdict=inflated", "viewport": { "width": 390, "height": 844 }, "mobile": true }
 ]

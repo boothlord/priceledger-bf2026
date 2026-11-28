@@ -10,7 +10,6 @@ export const DEFAULT_FILTERS = {
   verdict: 'all',
   sort: 'score',
   view: 'all',
-  layout: 'cards',
 };
 
 export function parseRouteState(hash) {
@@ -32,7 +31,6 @@ export function parseRouteState(hash) {
   }
   const route = path === '/compare' ? 'compare' : 'board';
   const viewParam = params.get('view');
-  const layoutParam = params.get('layout');
   return {
     route,
     dealId: null,
@@ -44,7 +42,6 @@ export function parseRouteState(hash) {
       verdict: params.get('verdict') ?? 'all',
       sort: params.get('sort') ?? 'score',
       view: viewParam ?? (route === 'compare' ? 'compare' : 'all'),
-      layout: layoutParam === 'table' ? 'table' : 'cards',
     },
   };
 }
@@ -58,10 +55,7 @@ export function serializeFilterHash(route, filters) {
   if (filters.minDiscount > 0) params.set('minDiscount', String(filters.minDiscount));
   if (filters.verdict !== 'all') params.set('verdict', filters.verdict);
   if (filters.sort !== 'score') params.set('sort', filters.sort);
-  if (filters.view && filters.view !== 'all' && !(route === 'compare' && filters.view === 'compare')) {
-    params.set('view', filters.view);
-  }
-  if (filters.layout === 'table') params.set('layout', 'table');
+  if (filters.view && filters.view !== 'all') params.set('view', filters.view);
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
@@ -85,6 +79,37 @@ export function filterDeals(deals, filters) {
 
 export function sortDeals(deals, sortKey) {
   const copy = [...deals];
+  if (sortKey === 'audit') {
+    const atl = copy
+      .filter((d) => d.verdict === 'all-time-low')
+      .sort((a, b) => computeDealScore(b) - computeDealScore(a));
+    const strong = copy
+      .filter((d) => d.verdict === 'strong')
+      .sort((a, b) => computeDealScore(b) - computeDealScore(a));
+    const weak = copy
+      .filter((d) => d.verdict === 'inflated' || d.verdict === 'routine')
+      .sort((a, b) => {
+        const rankA = a.verdict === 'inflated' ? 0 : 1;
+        const rankB = b.verdict === 'inflated' ? 0 : 1;
+        return rankA - rankB || computeDiscountPct(a) - computeDiscountPct(b);
+      });
+    const out = [];
+    const seen = new Set();
+    const push = (item) => {
+      if (item && !seen.has(item.id)) {
+        seen.add(item.id);
+        out.push(item);
+      }
+    };
+    push(atl[0]);
+    push(strong[0]);
+    push(weak[0]);
+    push(weak[1]);
+    push(atl[1]);
+    push(strong[1]);
+    for (const d of copy) push(d);
+    return out;
+  }
   copy.sort((a, b) => {
     if (sortKey === 'discount') {
       return computeDiscountPct(b) - computeDiscountPct(a) || computeSavings(b) - computeSavings(a);

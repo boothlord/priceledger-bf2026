@@ -1,4 +1,4 @@
-// Lean entry router: keeps deals, compare, and detail bundles off the initial load.
+// Loads deals dynamically via import('./data/deals.js') to keep the first load small.
 
 import {
   buildFacetCounts,
@@ -9,26 +9,25 @@ import {
 } from './lib/filters.js';
 import { buildCrossStoreGroups } from './lib/verdict.js';
 import {
+  renderCrossStoreTable,
   renderDealCard,
-  renderDealsTable,
+  renderDealDetail,
   renderEmptyResults,
   renderErrorState,
   renderFilterBar,
   renderFooter,
   renderHeader,
-  renderSummaryStrip,
-} from './ui/board.js';
+  renderLedgerMasthead,
+  renderSavedView,
+} from './ui/components.js';
 
-const WATCHLIST_STORE = 'tagcheck-saved';
-const THEME_STORE = 'tagcheck-theme';
+const WATCHLIST_STORE = 'priceledger-saved';
+const THEME_STORE = 'priceledger-theme';
 const headerEl = document.getElementById('site-header');
 const appEl = document.getElementById('app');
 const footerEl = document.getElementById('site-footer');
 
 let catalogCache = null;
-let listenersBound = false;
-let currentSavedIds = readSavedIds();
-let currentRoute = 'board';
 
 function readTheme() {
   try {
@@ -77,6 +76,8 @@ async function getCatalog() {
     const mod = await import('./data/deals.js');
     const stores = new Set(mod.DEALS.map((d) => d.store));
     const compareGroups = buildCrossStoreGroups(mod.DEALS);
+    const compareCountMap = new Map(compareGroups.map((g) => [g.groupId, g.offers.length]));
+    const compareByGroup = new Map(compareGroups.map((g) => [g.groupId, g]));
     catalogCache = {
       meta: {
         ...mod.CATALOG_META,
@@ -86,28 +87,22 @@ async function getCatalog() {
       deals: mod.DEALS,
       facets: buildFacetCounts(mod.DEALS),
       compareGroups,
-      compareCountMap: new Map(compareGroups.map((g) => [g.groupId, g.offers.length])),
-      compareByGroup: new Map(compareGroups.map((g) => [g.groupId, g])),
+      compareCountMap,
+      compareByGroup,
     };
   }
   return catalogCache;
 }
 
-function updateLiveResults(catalog, state, savedIds, qValue) {
+function updateLiveGrid(catalog, state, savedIds, qValue) {
   const next = { ...state.filters, q: qValue };
   const shown = sortDeals(filterDeals(catalog.deals, next), next.sort);
-  const host = document.getElementById('deals-region');
+  const grid = document.getElementById('deals-grid');
   const countEl = document.getElementById('results-count');
-  if (host) {
-    if (!shown.length) {
-      host.innerHTML = renderEmptyResults(qValue.trim());
-    } else if (next.layout === 'table') {
-      host.innerHTML = renderDealsTable(shown, savedIds, catalog.compareCountMap);
-    } else {
-      host.innerHTML = `<div id="deals-grid" class="deals-grid">${shown
-        .map((d) => renderDealCard(d, savedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0))
-        .join('')}</div>`;
-    }
+  if (grid) {
+    grid.innerHTML = shown.length
+      ? shown.map((d) => renderDealCard(d, savedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0)).join('')
+      : renderEmptyResults(qValue.trim());
   }
   if (countEl) {
     countEl.innerHTML = `Showing <strong>${shown.length}</strong> of ${catalog.deals.length} verified deals`;
@@ -115,27 +110,27 @@ function updateLiveResults(catalog, state, savedIds, qValue) {
   history.replaceState(null, '', serializeFilterHash(state.route, next));
 }
 
-function pushFilters(route, next) {
-  const targetHash = serializeFilterHash(route, next);
-  if (location.hash === targetHash) {
-    render();
-  } else {
-    location.hash = targetHash;
-  }
-}
-
 function bindBoardControls(state, catalog, savedIds) {
   const { route, filters } = state;
+  const pushFilters = (next) => {
+    const targetHash = serializeFilterHash(route, next);
+    if (location.hash === targetHash) {
+      render();
+    } else {
+      location.hash = targetHash;
+    }
+  };
+
   const searchInput = document.getElementById('search-input');
   if (searchInput) {
     searchInput.addEventListener('input', () => {
-      updateLiveResults(catalog, state, savedIds, searchInput.value);
+      updateLiveGrid(catalog, state, savedIds, searchInput.value);
     });
     searchInput.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && searchInput.value) {
         event.preventDefault();
         searchInput.value = '';
-        updateLiveResults(catalog, state, savedIds, '');
+        updateLiveGrid(catalog, state, savedIds, '');
       }
     });
   }
@@ -144,7 +139,7 @@ function bindBoardControls(state, catalog, savedIds) {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('change', () => {
-      pushFilters(route, { ...filters, [field]: isNumber ? Number(el.value) : el.value });
+      pushFilters({ ...filters, [field]: isNumber ? Number(el.value) : el.value });
     });
   };
 
@@ -155,17 +150,14 @@ function bindBoardControls(state, catalog, savedIds) {
 
   for (const btn of appEl.querySelectorAll('[data-cat]')) {
     btn.addEventListener('click', () => {
-      pushFilters(route, { ...filters, category: btn.getAttribute('data-cat') || 'all' });
-    });
-  }
-
-  for (const btn of appEl.querySelectorAll('[data-layout]')) {
-    btn.addEventListener('click', () => {
-      const nextLayout = btn.getAttribute('data-layout') === 'table' ? 'table' : 'cards';
-      pushFilters(route, { ...filters, layout: nextLayout });
+      pushFilters({ ...filters, category: btn.getAttribute('data-cat') || 'all' });
     });
   }
 }
+
+let listenersBound = false;
+let currentSavedIds = readSavedIds();
+let currentRoute = 'board';
 
 function bindGlobalListeners() {
   headerEl.addEventListener('click', (event) => {
@@ -219,63 +211,51 @@ async function render() {
     headerEl.innerHTML = renderHeader(state, currentSavedIds.size, catalog.meta, theme);
     footerEl.innerHTML = renderFooter(catalog.meta);
 
-    if (state.route === 'detail' || state.route === 'saved') {
-      const { renderDealDetail, renderSavedView } = await import('./ui/detail.js');
-      if (state.route === 'saved') {
-        document.title = 'Saved Watchlist · TagCheck';
-        const savedList = catalog.deals.filter((d) => currentSavedIds.has(d.id));
-        appEl.innerHTML = renderSavedView(savedList, catalog.compareCountMap);
+    if (state.route === 'detail') {
+      const deal = catalog.deals.find((d) => d.id === state.dealId);
+      if (!deal) {
+        document.title = 'Deal Not Found · PriceLedger';
+        appEl.innerHTML = '<section class="state-box"><h1>Deal not found</h1><p class="state-copy">This listing ID does not exist in the verified catalog.</p><a class="btn-store" href="#/">Return to all deals</a></section>';
       } else {
-        const deal = catalog.deals.find((d) => d.id === state.dealId);
-        if (!deal) {
-          document.title = 'Deal Not Found · TagCheck';
-          appEl.innerHTML =
-            '<section class="state-box"><h1>Deal not found</h1><p class="state-copy">This listing ID is not in the verified catalog.</p><a class="btn-store" href="#/">Return to all deals</a></section>';
-        } else {
-          document.title = `${deal.title} (${deal.store}) · TagCheck`;
-          const group = deal.compareGroup ? catalog.compareByGroup.get(deal.compareGroup) : null;
-          appEl.innerHTML = renderDealDetail(deal, currentSavedIds.has(deal.id), group);
-        }
+        document.title = `${deal.title} (${deal.store}) · PriceLedger`;
+        const group = deal.compareGroup ? catalog.compareByGroup.get(deal.compareGroup) : null;
+        appEl.innerHTML = renderDealDetail(deal, currentSavedIds.has(deal.id), group);
       }
+    } else if (state.route === 'saved') {
+      document.title = 'Saved Watchlist · PriceLedger';
+      const savedList = catalog.deals.filter((d) => currentSavedIds.has(d.id));
+      appEl.innerHTML = renderSavedView(savedList, catalog.compareCountMap);
     } else {
       const filtered = sortDeals(filterDeals(catalog.deals, state.filters), state.filters.sort);
       const showCompare = state.route === 'compare' || state.filters.view === 'compare';
       const displayRoute = showCompare ? 'compare' : 'board';
-      const isDesktop = !window.matchMedia('(max-width: 640px)').matches;
       document.title = showCompare
-        ? 'Compare Stores · TagCheck Black Friday 2026'
-        : 'TagCheck · Black Friday 2026 Verified Deal Finder';
+        ? 'Compare Stores · PriceLedger Black Friday 2026'
+        : 'PriceLedger · Black Friday 2026 Verified Deal Finder';
 
-      let compareHtml = '';
-      if (showCompare) {
-        const { renderCrossStoreSection } = await import('./ui/compare.js');
-        compareHtml = renderCrossStoreSection(catalog.compareGroups, state.filters);
-      }
-
-      const summaryHtml = renderSummaryStrip(displayRoute, catalog.deals, state.filters, catalog.compareGroups);
-      const filterHtml = renderFilterBar(state.filters, catalog.facets, filtered.length, catalog.deals.length, isDesktop);
-
-      let resultsHtml;
-      if (!filtered.length) {
-        resultsHtml = renderEmptyResults(state.filters.q.trim());
-      } else if (state.filters.layout === 'table' && !showCompare) {
-        resultsHtml = renderDealsTable(filtered, currentSavedIds, catalog.compareCountMap);
-      } else {
-        resultsHtml = `<div id="deals-grid" class="deals-grid">${filtered
-          .map((d) => renderDealCard(d, currentSavedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0))
-          .join('')}</div>`;
-      }
+      const mastheadHtml = renderLedgerMasthead(displayRoute, catalog.deals, filtered, catalog.compareGroups, catalog.meta);
+      const filterHtml = renderFilterBar(state.filters, catalog.facets, filtered.length, catalog.deals.length);
+      const compareHtml = showCompare ? renderCrossStoreTable(catalog.compareGroups, state.filters) : '';
+      const cardsHtml = filtered.length
+        ? filtered
+            .map((d) =>
+              renderDealCard(d, currentSavedIds.has(d.id), catalog.compareCountMap.get(d.compareGroup) ?? 0),
+            )
+            .join('')
+        : renderEmptyResults(state.filters.q.trim());
 
       appEl.innerHTML = `
-        ${summaryHtml}
+        ${mastheadHtml}
         ${filterHtml}
         ${compareHtml}
-        <section id="deals-region" aria-label="Verified Black Friday deals">${resultsHtml}</section>`;
+        <section aria-label="Verified Black Friday deal cards">
+          <div id="deals-grid" class="deals-grid">${cardsHtml}</div>
+        </section>`;
 
       bindBoardControls(state, catalog, currentSavedIds);
     }
   } catch (err) {
-    document.title = 'Load Error · TagCheck';
+    document.title = 'Load Error · PriceLedger';
     headerEl.innerHTML = renderHeader(state, currentSavedIds.size, null, theme);
     footerEl.innerHTML = renderFooter(null);
     appEl.innerHTML = renderErrorState(err?.message);

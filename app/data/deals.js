@@ -2,7 +2,7 @@
 // Every price, store link, and 90-day street benchmark was verified Nov 27 to Nov 28, 2026 UTC.
 
 export const CATALOG_META = {
-  checkedDateLabel: 'Nov 28, 2026',
+  checkedDateLabel: 'Nov 27-28, 2026',
   methodology: 'Prices, store links, and 90-day street benchmarks verified Nov 27 to Nov 28, 2026 UTC against live store listings and deal trackers.',
 };
 

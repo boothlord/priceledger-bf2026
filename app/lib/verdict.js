@@ -2,18 +2,18 @@
 
 export const VERDICT_META = {
   'all-time-low': {
-    label: 'ALL-TIME LOW',
-    shortLabel: 'ALL-TIME LOW',
+    label: 'REAL DEAL · ALL-TIME LOW',
+    shortLabel: 'REAL DEAL',
     rank: 4,
     tone: 'low',
-    summary: 'Matches verified lowest price tracked',
+    summary: 'Verified lowest price tracked',
   },
   strong: {
-    label: 'STRONG DEAL',
-    shortLabel: 'STRONG DEAL',
+    label: 'GOOD · STRONG DEAL',
+    shortLabel: 'GOOD DEAL',
     rank: 3,
     tone: 'strong',
-    summary: 'Verified cut below 90d street average',
+    summary: 'Clear discount vs typical street price',
   },
   routine: {
     label: 'ROUTINE SALE',
@@ -23,11 +23,11 @@ export const VERDICT_META = {
     summary: 'Matches frequent recurring sale price',
   },
   inflated: {
-    label: 'INFLATED / SKIP',
-    shortLabel: 'INFLATED',
+    label: 'WEAK: BARELY BELOW USUAL',
+    shortLabel: 'WEAK: BARELY BELOW USUAL',
     rank: 1,
     tone: 'inflated',
-    summary: 'Padded MSRP or weak cut vs 90d street price',
+    summary: 'Padded MSRP or barely below usual street price',
   },
 };
 
@@ -49,28 +49,23 @@ export function computeStreetGapPct(deal) {
 export function computeDealScore(deal) {
   const meta = VERDICT_META[deal.verdict] ?? VERDICT_META.routine;
   const pct = computeDiscountPct(deal);
-  const savings = computeSavings(deal);
   const streetPct = Math.max(-10, computeStreetGapPct(deal));
-  const multiStoreBonus = deal.compareGroup ? 16 : 0;
-  const codeBonus = deal.code ? 10 : 0;
-  const savingsBoost = Math.min(24, Math.round(Math.sqrt(savings) * 1.1));
-  return Math.round(
-    meta.rank * 100 + streetPct * 1.15 + pct * 0.45 + savingsBoost + multiStoreBonus + codeBonus,
-  );
+  const base = meta.rank * 100;
+  return Math.round(base + streetPct * 1.4 + pct * 0.6);
 }
 
 export function evaluateDeal(deal) {
   const savings = computeSavings(deal);
   const discountPct = computeDiscountPct(deal);
   const streetGapPct = computeStreetGapPct(deal);
-  const verdictMeta = VERDICT_META[deal.verdict] ?? VERDICT_META.routine;
+  const meta = VERDICT_META[deal.verdict] ?? VERDICT_META.routine;
   const score = computeDealScore(deal);
   return {
     ...deal,
     savings,
     discountPct,
     streetGapPct,
-    verdictMeta,
+    verdictMeta: meta,
     score,
   };
 }
@@ -107,7 +102,7 @@ export function buildCrossStoreGroups(deals) {
       })),
     });
   }
-  groups.sort((a, b) => b.spread - a.spread || b.offers.length - a.offers.length);
+  groups.sort((a, b) => (b.offers.length * 18 + b.spread) - (a.offers.length * 18 + a.spread) || b.spread - a.spread);
   return groups;
 }
 
